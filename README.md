@@ -102,9 +102,9 @@ Desplegar MDSS en una VM RHEL usando el **Offline Docker Toolkit (Option 2: bund
 
 | Recurso | Mínimo | Recomendado | Notas |
 |---------|--------|-------------|-------|
-| vCPU | 4 | 8-16 | MDSS arranca ~50 contenedores |
-| RAM | 8 GiB | 16-64 GiB | En runtime real consume ~6 GiB; PostgreSQL usa ~25% de RAM para buffers |
-| Disco | 50 GiB libres | 300+ GiB | El toolkit ZIP pesa ~4.4 GiB, el tar interno ~4.3 GiB, y las imágenes extraídas ocupan espacio adicional |
+| vCPU | 8 | 16 | MDSS arranca ~50 contenedores |
+| RAM | 16 GiB | 32-64 GiB | En runtime real consume +6 GiB; PostgreSQL usa ~25% de RAM para buffers |
+| Disco | 150 GiB libres | 500 GiB | El toolkit ZIP pesa ~4.4 GiB, el tar interno ~4.3 GiB, y las imágenes extraídas ocupan espacio adicional |
 | Swap | Recomendado | 4-8 GiB | Colchón de seguridad |
 
 > **Dato real de esta instalación:** Con 12 vCPU, 48 GiB RAM, 500 GiB SSD y layout LVM dedicado, el sistema queda holgado tras el despliegue.
