@@ -243,6 +243,7 @@ net.core.somaxconn = 1024
 net.ipv4.ip_forward = 1
 vm.max_map_count = 262144
 fs.file-max = 262144
+fs.inotify.max_user_instances = 8192
 EOF
 
 sudo sysctl --system
@@ -251,8 +252,10 @@ sudo sysctl --system
 Verificar:
 
 ```bash
-sysctl net.ipv4.ip_forward vm.max_map_count fs.file-max net.core.somaxconn
+sysctl net.ipv4.ip_forward vm.max_map_count fs.file-max net.core.somaxconn fs.inotify.max_user_instances
 ```
+
+> `mdss.sh` comprueba explícitamente `inotify.max_user_instances >= 1024` al arrancar. Con 8192 se evita el warning y se deja margen para los ~50 contenedores.
 
 ### 3.8 Crear directorio de logs de MDSS
 
@@ -370,6 +373,8 @@ Resultado esperado: `offline-docker-toolkit-4.3.1.zip: OK`
 
 ### 6.1 Extraer
 
+> **Nota importante:** El ZIP de MDSS 4.3.1 extrae los ficheros **directamente en el directorio destino**, sin crear un subdirectorio con el nombre de la versión. Por eso descomprimimos directamente en `package/current/`.
+
 ```bash
 export MDSS_HOME="/srv/mdss-offline/package/current"
 
@@ -377,6 +382,8 @@ sudo rm -rf "${MDSS_HOME:?}"/*
 cd "${MDSS_HOME}"
 sudo unzip "/srv/mdss-offline/stage/${MDSS_TOOLKIT_ZIP}"
 ```
+
+> ⚠️ **Si redesplegas sobre un directorio existente** (wipe + reinstall), los contextos SELinux se pierden con el `rm -rf`. Hay que re-aplicar `restorecon` después de la extracción (sección 6.4).
 
 ### 6.2 Dar permisos de ejecución
 
@@ -627,6 +634,10 @@ sudo bash -x ./mdss.sh -c start 2>&1 | head -100
 
 **Este es el problema más habitual en RHEL.** Causa: SELinux bloqueando la ejecución desde `/srv`.
 
+**Aparece en dos escenarios:**
+1. **Primera instalación** — los ficheros extraídos heredan contexto `var_t`.
+2. **Redespliegue o upgrade** — tras `rm -rf` + nuevo `unzip`, los contextos SELinux se pierden aunque se hayan configurado antes con `semanage fcontext`.
+
 Diagnóstico:
 
 ```bash
@@ -642,6 +653,8 @@ sudo semanage fcontext -a -t bin_t '/srv/mdss-offline/package/current/mdss\.sh'
 sudo semanage fcontext -a -t bin_t '/srv/mdss-offline/package/current/docker(/.*)?'
 sudo restorecon -Rv /srv/mdss-offline/package/current
 ```
+
+> Si las reglas de `semanage fcontext` ya existen (por una instalación anterior), `restorecon` solo es suficiente. El `-a` dará error "already defined" — se puede ignorar o usar `-m` (modify) en su lugar.
 
 ### 12.4 Contenedores en Restarting o Exited
 
@@ -861,9 +874,9 @@ sudo ./mdss.sh -c status
 curl -sI http://127.0.0.1/ | head -3
 ```
 
-> ⚠️ **En RHEL, siempre re-aplicar `restorecon` después de extraer ficheros nuevos en `/srv`.**
+> ⚠️ **En RHEL, siempre re-aplicar `restorecon` después de extraer ficheros nuevos en `/srv`.** Tras un `rm -rf` + `unzip`, los contextos SELinux se pierden. Sin `restorecon`, systemd fallará con 203/EXEC (ver sección 12.3).
 
-> ⚠️ **Siempre hacer backup de `customer.env` antes de un upgrade.** Contiene las passwords de PostgreSQL generadas en la primera instalación.
+> ⚠️ **`customer.env` es CRÍTICO.** Contiene `POSTGRES_PASSWORD`, `POSTGRES_SUPERUSER_PASSWORD` y `POSTGRESQL_URL` generadas automáticamente en la primera instalación. Sin este fichero, una reinstalación creará passwords nuevas incompatibles con los datos existentes en el volumen PostgreSQL, dejando la base de datos inaccesible.
 
 ### 15.2 Rollback
 
